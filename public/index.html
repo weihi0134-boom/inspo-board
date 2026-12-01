@@ -21,7 +21,7 @@
   .wrap{max-width:900px;margin:0 auto;padding:0 16px;}
   h1{font-size:19px;margin:14px 0 12px;display:flex;align-items:center;gap:8px;font-weight:700;letter-spacing:.5px}
   .tabs{display:flex;gap:8px;padding-bottom:12px}
-  .tab{flex:1;text-align:center;padding:11px;border-radius:12px;background:var(--card);border:1px solid var(--line);color:var(--sub);font-size:15px;cursor:pointer;transition:.15s}
+  .tab{flex:1;text-align:center;padding:10px 4px;border-radius:12px;background:var(--card);border:1px solid var(--line);color:var(--sub);font-size:13.5px;cursor:pointer;transition:.15s;white-space:nowrap}
   .tab.active{background:var(--sand);color:var(--sand-ink);border-color:var(--sand);font-weight:700}
   main{padding:16px 0 90px}
   .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:12px;scrollbar-width:none}
@@ -134,7 +134,8 @@
   @media(prefers-reduced-motion:reduce){.typing i{animation:none;opacity:.7}.cat-stage,#cat-run{display:none!important}}
 
   /* ===== 小黑貓 ===== */
-  .cat-stage{position:fixed;left:0;right:0;bottom:0;height:0;pointer-events:none;z-index:8}
+  .cat-stage{position:fixed;left:0;right:0;bottom:0;height:0;pointer-events:none;z-index:8;transition:opacity .35s}
+  .cat-stage.dim{opacity:.22}
   .cat-stage svg{position:absolute;bottom:2px;width:76px;height:54px;filter:drop-shadow(0 2px 3px rgba(26,22,20,.18));transform:translateX(0);transition:transform .9s linear;overflow:visible;pointer-events:auto;cursor:pointer}
   /* 走路：四隻腳像真貓一樣「大腿整組前後擺 + 腳掌抬落地」（左後→左前→右後→右前，四拍交錯） */
   .cat-stage svg.walk .leg{animation-duration:.62s;animation-iteration-count:infinite;animation-timing-function:cubic-bezier(.45,.05,.55,.95)}
@@ -189,21 +190,55 @@
   @keyframes zzz{0%,100%{transform:translateY(0);opacity:.35}50%{transform:translateY(-9px);opacity:1}}
   .cat-heart{position:absolute;font-size:13px;opacity:0;pointer-events:none;transition:all .8s ease-out}
   .cat-heart.on{opacity:1;transform:translateY(-26px)}
-  .cat-badge{position:fixed;right:12px;bottom:10px;z-index:9;background:rgba(255,255,255,.9);border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:11px;color:var(--sub);cursor:pointer;backdrop-filter:blur(6px)}
+  .cat-badge{margin-left:auto;flex:none;background:rgba(255,255,255,.9);border:1px solid var(--line);border-radius:999px;padding:6px 11px;font-size:11.5px;color:var(--sub);cursor:pointer;font-family:inherit;white-space:nowrap}
   .hint{background:var(--sand-t);border-radius:12px;padding:12px 14px;font-size:13px;color:#7a5832;line-height:1.7;margin-bottom:14px}
+
+  /* ===== 記帳 ===== */
+  .ledseg{display:flex;gap:6px;margin-bottom:10px}
+  .ledseg button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--sub);font-size:14px;cursor:pointer;font-family:inherit}
+  .ledseg button.on{background:var(--sand);color:var(--sand-ink);border-color:var(--sand-d);font-weight:700}
+  .amtrow{display:flex;align-items:center;gap:6px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:4px 14px;margin-bottom:10px}
+  .amtrow span{font-size:15px;color:var(--sub)}
+  .amtrow input{border:none;background:transparent;font-size:24px;font-weight:700;padding:8px 0;letter-spacing:.5px}
+  .amtrow input:focus{background:transparent;border:none}
+  .catwrap{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:9px}
+  .field2{display:flex;gap:8px;margin-bottom:9px}
+  .field2 .f1{flex:1.35;min-width:0}
+  .field2 .f2{flex:1.15;min-width:0}
+  .field2 input{padding:11px 10px;font-size:14px}
+  .catbtn{padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:13px;color:var(--txt);cursor:pointer;font-family:inherit}
+  .catbtn.on{background:var(--sand);border-color:var(--sand-d);font-weight:700}
+  .mcards{display:flex;gap:8px;margin-bottom:14px}
+  .mcard{flex:1;background:#fff;border:1px solid var(--line);border-radius:14px;padding:11px 6px;text-align:center}
+  .mcard b{display:block;font-size:18px;font-weight:700;letter-spacing:.2px}
+  .mcard span{font-size:11px;color:var(--sub)}
+  .lday{font-size:12px;color:var(--sub);font-weight:700;margin:12px 2px 6px}
+  .lrow{display:flex;align-items:center;gap:9px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 11px;margin-bottom:7px}
+  .lrow .lico{width:30px;height:30px;border-radius:50%;background:var(--card2);display:flex;align-items:center;justify-content:center;font-size:15px;flex:none}
+  .lrow .lmid{flex:1;min-width:0}
+  .lrow .lmid b{display:block;font-size:13.5px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lrow .lmid span{font-size:11px;color:var(--sub)}
+  .lrow .lamt{font-size:14.5px;font-weight:700;white-space:nowrap}
+  .lrow .lx{border:none;background:none;color:#c9d3d6;font-size:15px;cursor:pointer;padding:2px 3px;font-family:inherit}
+  .barrow{display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:7px}
+  .barrow .bl{width:76px;color:var(--sub);flex:none;overflow:hidden;white-space:nowrap;font-size:12px}
+  .barrow .bg{flex:1;height:9px;background:var(--card2);border-radius:99px;overflow:hidden}
+  .barrow .bg i{display:block;height:100%;background:var(--sand-d);border-radius:99px}
+  .barrow .bv{width:68px;text-align:right;flex:none}
+  .postit{font-size:12px;color:#8a6134;background:var(--sand-t);border-radius:10px;padding:9px 11px;margin-bottom:10px;line-height:1.6}
 </style>
 </head>
 <body>
 <header>
   <div class="wrap">
     <h1 class="brand">
-      <span class="name-static">小薇正在輸入中</span><span class="typing"><i></i><i></i><i></i></span>
+      <span class="name-static">小薇正在輸入中</span><span class="typing"><i></i><i></i><i></i></span><button class="cat-badge" onclick="toggleCat()">🐈 小貓</button>
     </h1>
-    <div class="cat-badge" onclick="toggleCat()">🐈 小貓</div>
     <div class="tabs">
       <div class="tab active" data-view="ideas" onclick="switchView('ideas')">💡 靈感</div>
-      <div class="tab" data-view="board" onclick="switchView('board')">✅ 待辦事項看板</div>
+      <div class="tab" data-view="board" onclick="switchView('board')">✅ 待辦</div>
       <div class="tab" data-view="calendar" onclick="switchView('calendar')">📅 行事曆</div>
+      <div class="tab" data-view="ledger" onclick="switchView('ledger')">💰 記帳</div>
     </div>
   </div>
 </header>
@@ -211,6 +246,7 @@
   <section id="view-ideas"></section>
   <section id="view-board" class="hidden"></section>
   <section id="view-calendar" class="hidden"></section>
+  <section id="view-ledger" class="hidden"></section>
 </main>
 
 <div class="cat-stage" id="cat-stage">

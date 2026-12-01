@@ -1,7 +1,7 @@
 const FOLDERS = ['影片靈感', '文案點子', '語音備忘', '想拍的影片', '新歌靈感'];
 const STATUS = { todo: '待辦事項', doing: '正在處理', done: '已完成' };
 const DOT = { todo: '#d5b185', doing: '#7fa3b2', done: '#7d9a6d' };
-let state = { items: [], tasks: [], settings: { calendarSrc: '' }, folder: FOLDERS[0], addType: 'link', calMode: 'month', calOffset: 0, calSrcKind: 'main', calEvents: [], calErr: '', holidaySrc: 'https://calendar.google.com/calendar/ical/zh-tw.taiwan%23holiday%40group.v.calendar.google.com/public/basic.ics' };
+let state = { items: [], tasks: [], settings: { calendarSrc: '' }, folder: FOLDERS[0], addType: 'link', calMode: 'month', calOffset: 0, calSrcKind: 'main', calEvents: [], calErr: '', ledger: [], ledgerRange: 'week', ledgerType: 'out', ledgerCat: '吃喝', ledgerDraft: { amount: '', note: '', date: '' }, ledgerErr: '', holidaySrc: 'https://calendar.google.com/calendar/ical/zh-tw.taiwan%23holiday%40group.v.calendar.google.com/public/basic.ics' };
 let recorder = null, recChunks = [], recBlob = null, recFile = null;
 let imgFiles = [];
 let draft = { title: '', link: '', content: '', note: '' };
@@ -25,6 +25,7 @@ async function loadAll() {
     state.tasks = b.tasks || [];
     state.settings = c.settings || { calendarSrc: '' };
   } catch (e) { alert('讀取資料失敗：' + e.message); }
+  await loadLedger();
   renderIdeas();
   renderBoard();
   renderCalendar();
@@ -33,7 +34,8 @@ async function loadAll() {
 
 function switchView(v) {
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.view === v));
-  ['ideas', 'board', 'calendar'].forEach((k) => document.getElementById('view-' + k).classList.toggle('hidden', k !== v));
+  ['ideas', 'board', 'calendar', 'ledger'].forEach((k) => document.getElementById('view-' + k).classList.toggle('hidden', k !== v));
+  if (v === 'ledger') renderLedger();
 }
 
 /* ===== IDEAS ===== */
@@ -769,6 +771,14 @@ function startCat() {
   if (!svg) return;
   svg.addEventListener('click', catPet);
   window.addEventListener('resize', sizePawCanvas);
+  let dimT = null;
+  window.addEventListener('scroll', () => {
+    const st = document.getElementById('cat-stage');
+    if (!st) return;
+    st.classList.add('dim');
+    clearTimeout(dimT);
+    dimT = setTimeout(() => st.classList.remove('dim'), 900);
+  }, { passive: true });
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   svg.style.transition = 'none';
   svg.style.transform = `translateX(${Math.min(50, window.innerWidth - CAT_W - 8)}px)`;
@@ -778,4 +788,171 @@ function startCat() {
   setTimeout(() => hint.classList.remove('on'), 2600);
   clearTimeout(catTimer);
   catTimer = setTimeout(catWalk, 2400);
+}
+
+/* ===== 記帳 ===== */
+const OUT_CATS = [['吃喝', '🍜'], ['交通', '🚌'], ['購物', '🛍'], ['日用', '🧻'], ['娛樂', '🎬'], ['醫療', '💊'], ['送禮', '🎁'], ['其他', '✨']];
+const IN_CATS = [['薪水', '💰'], ['獎金', '🎉'], ['紅包', '🧧'], ['打工', '🧑‍💻'], ['其他', '✨']];
+
+function catEmoji(name) {
+  const f = OUT_CATS.concat(IN_CATS).find((c) => c[0] === name);
+  return f ? f[1] : '✨';
+}
+function money(n) {
+  const v = Math.round(Number(n || 0) * 100) / 100;
+  return '$' + v.toLocaleString('zh-TW', { maximumFractionDigits: 2 });
+}
+function parseAmount(v) {
+  const n = Number(String(v).replace(/[^\d.]/g, ''));
+  return Number.isFinite(n) ? n : 0;
+}
+
+async function loadLedger() {
+  try {
+    const r = await api('/api/ledger');
+    state.ledger = r.entries || [];
+    state.ledgerErr = '';
+  } catch (e) {
+    state.ledger = [];
+    state.ledgerErr = e.message;
+  }
+}
+
+function ledgerRange() {
+  const now = new Date();
+  if (state.ledgerRange === 'all') return ['0000-01-01', '9999-12-31'];
+  if (state.ledgerRange === 'week') {
+    const wd = (now.getDay() + 6) % 7;
+    const a = new Date(now); a.setDate(now.getDate() - wd);
+    const b = new Date(a); b.setDate(a.getDate() + 6);
+    return [dayKey(a), dayKey(b)];
+  }
+  const a = new Date(now.getFullYear(), now.getMonth(), 1);
+  const b = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  return [dayKey(a), dayKey(b)];
+}
+
+function ledgerLabel() {
+  if (state.ledgerRange === 'all') return `全部紀錄（${(state.ledger || []).length} 筆）`;
+  const [a, b] = ledgerRange();
+  if (state.ledgerRange === 'week') {
+    return `${Number(a.slice(5, 7))}/${Number(a.slice(8, 10))} – ${Number(b.slice(5, 7))}/${Number(b.slice(8, 10))}（本週）`;
+  }
+  return `${a.slice(0, 4)} 年 ${Number(a.slice(5, 7))} 月（本月）`;
+}
+
+function setLedRange(k) { state.ledgerRange = k; renderLedger(); }
+function setLedType(t) {
+  state.ledgerType = t;
+  state.ledgerCat = (t === 'in' ? IN_CATS : OUT_CATS)[0][0];
+  renderLedger();
+}
+function setLedCat(c) { state.ledgerCat = c; renderLedger(); }
+
+async function addEntry() {
+  const amount = parseAmount(state.ledgerDraft.amount);
+  if (!amount || amount <= 0) { alert('先填一下金額喔'); return; }
+  const dateEl = document.getElementById('led-date');
+  const date = (dateEl && dateEl.value) || dayKey(new Date());
+  try {
+    await api('/api/ledger', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: state.ledgerType, amount, cat: state.ledgerCat, note: state.ledgerDraft.note || '', date }),
+    });
+    state.ledgerDraft = { amount: '', note: '', date: '' };
+    const [f, t] = ledgerRange();
+    if (date < f || date > t) {
+      state.ledgerRange = date.slice(0, 7) === dayKey(new Date()).slice(0, 7) ? 'month' : 'all';
+    }
+    await loadLedger();
+    renderLedger();
+  } catch (e) {
+    alert('存不起來：' + e.message);
+  }
+}
+
+async function delEntry(id) {
+  if (!confirm('要刪掉這一筆嗎？')) return;
+  try {
+    await api('/api/ledger?id=' + encodeURIComponent(id), { method: 'DELETE' });
+    await loadLedger();
+    renderLedger();
+  } catch (e) {
+    alert('刪不掉：' + e.message);
+  }
+}
+
+function renderLedger() {
+  const el = document.getElementById('view-ledger');
+  if (!el) return;
+  const [from, to] = ledgerRange();
+  const list = (state.ledger || []).filter((e) => e.date && e.date >= from && e.date <= to);
+  let out = 0, inc = 0;
+  list.forEach((e) => { if (e.type === 'in') inc += Number(e.amount || 0); else out += Number(e.amount || 0); });
+  const bal = inc - out;
+
+  const cats = state.ledgerType === 'in' ? IN_CATS : OUT_CATS;
+  const catBtns = cats.map(([n, ic]) =>
+    `<button class="catbtn ${state.ledgerCat === n ? 'on' : ''}" onclick="setLedCat('${n}')">${ic} ${n}</button>`).join('');
+
+  const dateVal = state.ledgerDraft.date || dayKey(new Date());
+  const form = `<div class="panel">
+    <h4>記一筆</h4>
+    <div class="ledseg">
+      <button class="${state.ledgerType === 'out' ? 'on' : ''}" onclick="setLedType('out')">− 支出</button>
+      <button class="${state.ledgerType === 'in' ? 'on' : ''}" onclick="setLedType('in')">＋ 收入</button>
+    </div>
+    <div class="amtrow"><span>NT$</span><input id="led-amt" inputmode="decimal" placeholder="0" value="${esc(state.ledgerDraft.amount)}" oninput="state.ledgerDraft.amount=this.value"></div>
+    <div class="catwrap">${catBtns}</div>
+    <div class="field2">
+      <div class="f1"><input id="led-note" placeholder="買什麼？（可不填）" maxlength="60" value="${esc(state.ledgerDraft.note)}" oninput="state.ledgerDraft.note=this.value"></div>
+      <div class="f2"><input id="led-date" type="date" value="${dateVal}" onchange="state.ledgerDraft.date=this.value"></div>
+    </div>
+    <button class="btn" style="width:100%" onclick="addEntry()">記一筆</button>
+  </div>`;
+
+  const groups = {};
+  list.forEach((e) => { (groups[e.date] = groups[e.date] || []).push(e); });
+  const todayK = dayKey(new Date());
+  const yK = dayKey(new Date(Date.now() - 864e5));
+  const rows = Object.keys(groups).sort().reverse().map((d) => {
+    const lbl = d === todayK ? '今天' : d === yK ? '昨天' : `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+    const rowsHtml = groups[d].slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).map((e) => {
+      const isIn = e.type === 'in';
+      return `<div class="lrow">
+        <div class="lico">${catEmoji(e.cat)}</div>
+        <div class="lmid"><b>${esc(e.note || e.cat)}</b>${e.note ? `<span>${esc(e.cat)}</span>` : ''}</div>
+        <div class="lamt" style="color:${isIn ? '#7d9a6d' : '#c05a4d'}">${isIn ? '+' : '−'}${money(e.amount)}</div>
+        <button class="lx" onclick="delEntry('${e.id}')">✕</button>
+      </div>`;
+    }).join('');
+    return `<div class="lday">${lbl}</div>${rowsHtml}`;
+  }).join('');
+
+  const byCat = {};
+  list.filter((e) => e.type !== 'in').forEach((e) => { byCat[e.cat] = (byCat[e.cat] || 0) + Number(e.amount || 0); });
+  const catKeys = Object.keys(byCat).sort((a, b) => byCat[b] - byCat[a]);
+  const maxC = Math.max(1, ...catKeys.map((k) => byCat[k]));
+  const bars = catKeys.map((k) =>
+    `<div class="barrow"><span class="bl">${catEmoji(k)} ${esc(k)}</span><div class="bg"><i style="width:${Math.round((byCat[k] / maxC) * 100)}%"></i></div><span class="bv">${money(byCat[k])}</span></div>`).join('');
+
+  el.innerHTML = `
+    <div class="calnav" style="margin-bottom:8px">
+      <button class="${state.ledgerRange === 'week' ? 'on' : ''}" onclick="setLedRange('week')">本週</button>
+      <button class="${state.ledgerRange === 'month' ? 'on' : ''}" onclick="setLedRange('month')">本月</button>
+      <button class="${state.ledgerRange === 'all' ? 'on' : ''}" onclick="setLedRange('all')">全部</button>
+    </div>
+    <div class="sub" style="margin:0 2px 10px">${ledgerLabel()}</div>
+    <div class="mcards">
+      <div class="mcard"><b style="color:#c05a4d">${money(out)}</b><span>支出</span></div>
+      <div class="mcard"><b style="color:#7d9a6d">${money(inc)}</b><span>收入</span></div>
+      <div class="mcard"><b style="color:${bal < 0 ? '#c05a4d' : '#33505b'}">${bal < 0 ? '−' : ''}${money(Math.abs(bal))}</b><span>結餘</span></div>
+    </div>
+    ${form}
+    ${catKeys.length ? `<div class="panel"><h4>錢花在哪</h4>${bars}</div>` : ''}
+    <div class="panel">
+      <h4>明細（${list.length} 筆）</h4>
+      ${state.ledgerErr ? '<div class="postit">記帳還連不上，要等新版 api 上傳完成才會通。</div>' : (list.length ? rows : '<div class="empty">這段時間還沒有記帳，上面記一筆吧！</div>')}
+    </div>`;
 }
